@@ -1,0 +1,258 @@
+---
+title: "Raster Data"
+output: html_notebook
+---
+
+
+```{r}
+library(RCzechia)
+library(tidyverse)
+library(terra)
+library(ggplot2)
+library(exactextractr)
+library(h3jsr)
+library(czso)
+options(stringsAsFactors = FALSE)
+```
+
+
+```{r}
+pop <- rast("data/populace.tif")
+zast <- rast("data/zastavba.tif")
+pop2 <- rast("data/populace2.tif")
+zast2 <- rast("data/zastavba2.tif")
+
+pop <- mosaic(pop, pop2, fun = mean)
+zast <- mosaic(zast, zast2, fun = mean)
+
+head(pop)
+head(zast)
+
+plot(pop)
+plot(zast)
+```
+```{r}
+CZcounties <- RCzechia::okresy(resolution = "low")
+CZbound <- RCzechia::republika(resolution = "low")
+CZbound <- st_transform(CZbound, crs = "ESRI:54009")
+
+zast <- terra::crop(zast, CZbound)
+pop <- terra::crop(pop, CZbound)
+```
+
+
+```{r}
+CZgrid$builtup <- exactextractr::exact_extract(
+  x = zast, # source
+  y = CZgrid, # target
+  fun = "mean", # calculation of average built-up - can be used for air pollution, etc.
+  weights = "area",
+  coverage_area = T
+) 
+CZgrid$builtup <- CZgrid$builtup/100
+CZgrid <- st_transform(CZgrid, crs = "EPSG:4326")
+CZcounties <- st_transform(CZcounties, crs = "EPSG:4326")
+#
+#-----------------
+#
+ggplot(data = CZgrid, aes(fill = builtup, label = round(builtup))) +
+  geom_sf(lwd = 1/3) +
+  scale_fill_viridis_c(name = "Build-up area\n(as % of total)\n ") +
+  labs(title = "Build-up relative area as of 2020",
+       caption = " (c) Copernicus Service Information 2019") 
+```
+```{r}
+CZbound <- st_transform(CZbound, crs = "EPSG:4326")
+
+hex_grid_5 <- polygon_to_cells(CZbound, res = 5, simple = FALSE)
+hex_5 <- cell_to_polygon(unlist(hex_grid_5$h3_addresses), simple = FALSE)
+
+hex_grid_6 <- polygon_to_cells(CZbound, res = 6, simple = FALSE)
+hex_6 <- cell_to_polygon(unlist(hex_grid_6$h3_addresses), simple = FALSE)
+
+hex_grid_7 <- polygon_to_cells(CZbound, res = 7, simple = FALSE)
+hex_7 <- cell_to_polygon(unlist(hex_grid_7$h3_addresses), simple = FALSE)
+
+```
+
+```{r}
+hex_5$builtup <- exactextractr::exact_extract(
+  x = zast, 
+  y = hex_5,
+  fun = "mean", 
+  weights = "area",
+  coverage_area = T
+)
+
+hex_5$builtup <- hex_5$builtup/100
+hex_5 <- st_transform(hex_5, crs = "EPSG:4326")
+
+hex_6$builtup <- exactextractr::exact_extract(
+  x = zast, 
+  y = hex_6,
+  fun = "mean", 
+  weights = "area",
+  coverage_area = T
+)
+
+hex_6$builtup <- hex_6$builtup/100
+hex_6 <- st_transform(hex_6, crs = "EPSG:4326")
+
+hex_7$builtup <- exactextractr::exact_extract(
+  x = zast, 
+  y = hex_7,
+  fun = "mean", 
+  weights = "area",
+  coverage_area = T
+)
+
+hex_7$builtup <- hex_7$builtup/100
+hex_7 <- st_transform(hex_7, crs = "EPSG:4326")
+```
+
+
+```{r}
+
+
+ggplot() +
+  geom_sf(data = hex_5, aes(fill = builtup), colour = 'black') +
+  geom_sf(data = CZbound, fill = NA) +
+  ggtitle('Resolution 5 hexagons', subtitle = 'Czechia') +
+  scale_fill_viridis_c(name = "Build-up area\n(as % of total)\n ") +
+  theme_minimal() +
+  coord_sf()
+
+ggsave("Vizualizace/h5.png", plot = get_last_plot())
+
+ggplot() +
+  geom_sf(data = hex_6, aes(fill = builtup)) +
+  ggtitle('Resolution 6 hexagons', subtitle = 'Czechia') +
+  scale_fill_viridis_c(name = "Build-up area\n(as % of total)\n ") +
+  theme_minimal() +
+  coord_sf()
+
+ggsave("Vizualizace/h6.png", plot = get_last_plot())
+
+ggplot() +
+  geom_sf(data = hex_7, aes(fill = builtup)) +
+  ggtitle('Resolution 7 hexagons', subtitle = 'Czechia') +
+  scale_fill_viridis_c(name = "Build-up area\n(as % of total)\n ") +
+  theme_minimal() +
+  coord_sf()
+
+ggsave("Vizualizace/h7.png", plot = get_last_plot())
+```
+```{r}
+hex_5$pop <- exactextractr::exact_extract(
+  x = pop, 
+  y = hex_5, 
+  fun = "mean", 
+  weights = "area",
+  coverage_area = T
+)
+
+hex_5$pop <- hex_5$pop/100
+hex_5 <- st_transform(hex_5, crs = "EPSG:4326")
+
+hex_6$pop <- exactextractr::exact_extract(
+  x = pop, 
+  y = hex_6, 
+  fun = "mean", 
+  weights = "area",
+  coverage_area = T
+)
+
+hex_6$pop <- hex_6$pop/100
+hex_6 <- st_transform(hex_6, crs = "EPSG:4326")
+
+hex_7$pop <- exactextractr::exact_extract(
+  x = pop, 
+  y = hex_7, 
+  fun = "mean",
+  weights = "area",
+  coverage_area = T
+)
+
+hex_7$pop <- hex_7$pop/100
+hex_7 <- st_transform(hex_7, crs = "EPSG:4326")
+```
+```{r}
+houses <- read.csv("data/detailed.csv")
+
+houses <- houses %>%
+  drop_na(lat,lon) %>%
+  st_as_sf(coords = c("lon", "lat"), crs = 4326, remove = T, na.fail = F) %>%
+  filter(size_m2 > 10) %>%
+  mutate(price_per_m2_clean = price_clean/size_m2)
+
+houses_in_hex <- st_join(houses, hex_5, join = st_within)
+
+```
+
+```{r}
+avg_price <- houses_in_hex %>%
+  st_drop_geometry() %>%
+  group_by(h3_address) %>%        # or your hex column name
+  summarise(mean_price = mean(price_clean, na.rm = TRUE),
+            mean_price_per_m2 = mean(price_per_m2_clean, na.rm = TRUE))
+
+hex_5_new <- left_join(hex_5, avg_price, by = "h3_address")
+
+```
+
+
+```{r}
+ggplot() +
+  geom_sf(data = hex_5_new, aes(fill = mean_price)) +
+  scale_fill_viridis_c(name = "Price (CZK)") +
+  theme_minimal() #+
+ # ggtitle("House prices in Czechia")
+
+ggplot() +
+  geom_sf(data = hex_5_new, aes(fill = mean_price_per_m2)) +
+  scale_fill_viridis_c(name =  expression("Price per"~ m/s^2 ~"(CZK)")) +
+  theme_minimal() #+
+ # ggtitle("House prices in Czechia")
+```
+```{r}
+soceko <-st_read("data/soceko.shp")
+soceko <- st_transform(soceko, crs = "EPSG:4326")
+```
+```{r}
+xd <- st_intersection(soceko, hex_5_new)
+```
+
+```{r}
+sp_trans = function(source, target){
+  
+  vars_to_weight <- names(source)[2:(length(source)-1)]
+  means <- vars_to_weight[c(1:4,7)]
+  sums <- vars_to_weight[-c(1:4,7)]
+  
+  source %>%
+    mutate(src_area = st_area(.)) %>%
+    st_intersection(target) %>%
+    mutate(int_area = st_area(.),
+           sp_weight = as.numeric(int_area / src_area)) %>%
+    mutate(across(all_of(vars_to_weight), ~ .x * sp_weight)) %>%
+    group_by(h3_address) %>%
+    summarise(across(all_of(sums), sum, na.rm = TRUE),
+              across(all_of(means), sum, na.rm = TRUE)) -> new_df
+  
+  return(new_df)
+}
+```
+
+```{r}
+ soceko %>%
+    mutate(src_area = st_area(.)) %>%
+    st_intersection(hex_5_new) %>%
+    mutate(int_area = st_area(.),
+           sp_weight = as.numeric(int_area / src_area)) %>%
+    mutate(across(all_of(xd), ~ .x * sp_weight)) %>%
+    group_by(h3_address) %>%
+    summarise(across(all_of(sums), sum, na.rm = TRUE),
+              across(all_of(means), sum, na.rm = TRUE))
+
+
+```

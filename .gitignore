@@ -1,0 +1,23 @@
+# R
+.RData
+.RDataTmp*
+.Rhistory
+.Rproj.user/
+*.nb.html
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+pyvenv.cfg
+
+# IDE / tools
+.idea/
+.claude/
+
+# Data and outputs
+Data/
+Results/
+Literatura/
+Vizualizace/
