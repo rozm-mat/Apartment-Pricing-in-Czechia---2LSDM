@@ -30,10 +30,10 @@ Usage
 
 Parameters (all via argparse, see bottom)
 ------------------------------------------
-    --n_iter      int     number of Monte Carlo replications (default: 200)
-    --n_per_hex   int     observations per hex cell (default: 10 → n ≈ 120)
-    --n_hex_rows  int     hex grid rows (default: 3)
-    --n_hex_cols  int     hex grid columns (default: 4)
+    --n_iter      int     number of Monte Carlo replications (default: 1000)
+    --n_per_hex   int     observations per hex cell (default: 10 → n ≈ 1000)
+    --n_hex_rows  int     hex grid rows (default: 10)
+    --n_hex_cols  int     hex grid columns (default: 10)
     --rho1        float   true level-1 SAR parameter (default: 0.18)
     --rho2        float   true level-2 SAR parameter (default: 0.36)
     --beta        float   true direct effect of x (default: 0.5)
@@ -293,7 +293,7 @@ def run_one(true_params, W1, W2, Gamma, rng, W1_eigs, fix_rho=False):
         def neg_mll_fixed(params_free):
             # Insert fixed rho params back in
             full = np.concatenate([[ar1, ar2], params_free])
-            val, grad = neg_mll_and_grad(full, y_s, X, W1, W2, Gamma, Z)
+            val, grad = neg_mll_and_grad(full, y_s, X, X, W1, W2, Gamma, Z)
             return val, grad[2:]   # return gradient for free params only
 
         x0_free = np.zeros(2 + 2*k + p)
